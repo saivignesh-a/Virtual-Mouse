@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gesture Mouse — Control Panel</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080b0f;
+    --surface: #0d1117;
+    --surface2: #141920;
+    --border: rgba(255,255,255,0.06);
+    --border-bright: rgba(255,255,255,0.12);
+    --accent: #00e5a0;
+    --accent-dim: rgba(0,229,160,0.12);
+    --accent-glow: rgba(0,229,160,0.25);
+    --red: #ff4557;
+    --red-dim: rgba(255,69,87,0.12);
+    --text: #e8edf3;
+    --muted: #5a6478;
+    --muted2: #3a4255;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,160,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 48px 24px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 52px;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .logo-block { display: flex; flex-direction: column; gap: 6px; }
+
+  .logo-eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: .18em;
+    text-transform: uppercase;
+  }
+
+  h1 {
+    font-size: 38px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    color: var(--text);
+  }
+
+  h1 span { color: var(--accent); }
+
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    border-radius: 100px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    transition: all 0.3s ease;
+    margin-top: 8px;
+  }
+
+  .status-pill.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-dim);
+  }
+
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--muted2);
+    transition: all 0.3s;
+  }
+
+  .status-pill.active .status-dot {
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+    animation: pulse 1.8s infinite;
+  }
+
+  /* Main control card */
+  .control-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 40px;
+    margin-bottom: 24px;
+    animation: fadeUp 0.6s 0.1s ease both;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .control-card::before {
+    content: '';
+    position: absolute;
+    top: -60px; right: -60px;
+    width: 200px; height: 200px;
+    border-radius: 50%;
+    background: var(--accent-glow);
+    filter: blur(60px);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.5s;
+  }
+
+  .control-card.running::before { opacity: 1; }
+
+  .cam-area {
+    width: 100%;
+    aspect-ratio: 16/9;
+    background: var(--surface2);
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin-bottom: 32px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+
+  .control-card.running .cam-area {
+    border-color: var(--accent);
+  }
+
+  .cam-icon {
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 1px solid var(--border-bright);
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .cam-icon svg { width: 24px; height: 24px; stroke: var(--muted); fill: none; stroke-width: 1.5; stroke-linecap: round; }
+
+  .cam-label {
+    font-size: 14px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* Scan line animation when running */
+  .cam-area::after {
+    content: '';
+    position: absolute;
+    left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    top: 0;
+    opacity: 0;
+    animation: scan 2.5s linear infinite;
+    transition: opacity 0.3s;
+  }
+
+  .control-card.running .cam-area::after { opacity: 1; }
+
+  .gesture-live {
+    position: absolute;
+    bottom: 14px; left: 14px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--accent);
+    background: rgba(0,229,160,0.08);
+    border: 1px solid rgba(0,229,160,0.2);
+    padding: 4px 12px;
+    border-radius: 100px;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .control-card.running .gesture-live { opacity: 1; }
+
+  /* Buttons */
+  .btn-row {
+    display: flex;
+    gap: 14px;
+  }
+
+  .btn {
+    flex: 1;
+    padding: 16px 24px;
+    border-radius: 12px;
+    border: none;
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    letter-spacing: 0.02em;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: white;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .btn:active::after { opacity: 0.08; }
+
+  .btn-start {
+    background: var(--accent);
+    color: #000;
+  }
+
+  .btn-start:hover { transform: translateY(-2px); box-shadow: 0 8px 24px var(--accent-glow); }
+  .btn-start:disabled { opacity: 0.3; cursor: not-allowed; transform: none; box-shadow: none; }
+
+  .btn-stop {
+    background: var(--red-dim);
+    color: var(--red);
+    border: 1px solid rgba(255,69,87,0.2);
+  }
+
+  .btn-stop:hover { background: rgba(255,69,87,0.2); transform: translateY(-2px); }
+  .btn-stop:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+
+  /* Gesture grid */
+  .section-title {
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    color: var(--muted);
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  .gesture-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    animation: fadeUp 0.6s 0.2s ease both;
+    margin-bottom: 24px;
+  }
+
+  .g-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    transition: border-color 0.2s, background 0.2s;
+  }
+
+  .g-card:hover {
+    border-color: var(--border-bright);
+    background: var(--surface2);
+  }
+
+  .g-card.highlight {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+  }
+
+  .g-emoji {
+    font-size: 26px;
+    line-height: 1;
+  }
+
+  .g-name {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text);
+    text-align: center;
+    letter-spacing: 0.02em;
+  }
+
+  .g-desc {
+    font-size: 10px;
+    font-family: 'DM Mono', monospace;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.5;
+  }
+
+  /* Stats row */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    animation: fadeUp 0.6s 0.3s ease both;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+  }
+
+  .stat-label {
+    font-size: 10px;
+    font-family: 'DM Mono', monospace;
+    color: var(--muted);
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .stat-value {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stat-value.accent { color: var(--accent); }
+
+  /* Footer */
+  footer {
+    margin-top: 40px;
+    text-align: center;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted2);
+    animation: fadeUp 0.6s 0.4s ease both;
+  }
+
+  /* Animations */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 6px var(--accent); }
+    50%       { box-shadow: 0 0 14px var(--accent); }
+  }
+
+  @keyframes scan {
+    0%   { top: 0%; }
+    100% { top: 100%; }
+  }
+
+  @media (max-width: 640px) {
+    h1 { font-size: 28px; }
+    .gesture-grid { grid-template-columns: repeat(2, 1fr); }
+    .stats-row { grid-template-columns: repeat(3, 1fr); }
+    .control-card { padding: 24px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="logo-block">
+      <span class="logo-eyebrow">v1.0 — hand tracking</span>
+      <h1>Gesture <span>Mouse</span></h1>
+    </div>
+    <div id="statusPill" class="status-pill">
+      <span class="status-dot"></span>
+      <span id="statusText">Offline</span>
+    </div>
+  </header>
+
+  <div id="controlCard" class="control-card">
+    <div class="cam-area">
+      <div class="cam-icon">
+        <svg viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+      </div>
+      <span class="cam-label" id="camLabel">Camera inactive</span>
+      <div class="gesture-live" id="gestureLive">● detecting...</div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-start" id="btnStart" onclick="startEngine()">Start Tracking</button>
+      <button class="btn btn-stop"  id="btnStop"  onclick="stopEngine()" disabled>Stop</button>
+    </div>
+  </div>
+
+  <p class="section-title">Gesture commands</p>
+  <div class="gesture-grid" id="gestureGrid">
+    <div class="g-card" data-gesture="open">
+      <div class="g-emoji">🖐</div>
+      <div class="g-name">Move mouse</div>
+      <div class="g-desc">Open hand all 5 fingers</div>
+    </div>
+    <div class="g-card" data-gesture="fist">
+      <div class="g-emoji">✊</div>
+      <div class="g-name">Stop mouse</div>
+      <div class="g-desc">Closed fist</div>
+    </div>
+    <div class="g-card" data-gesture="index">
+      <div class="g-emoji">☝️</div>
+      <div class="g-name">Left click</div>
+      <div class="g-desc">Index finger only</div>
+    </div>
+    <div class="g-card" data-gesture="two">
+      <div class="g-emoji">✌️</div>
+      <div class="g-name">Right click</div>
+      <div class="g-desc">Index + middle</div>
+    </div>
+    <div class="g-card" data-gesture="three">
+      <div class="g-emoji">🤟</div>
+      <div class="g-name">Double click</div>
+      <div class="g-desc">Index + middle + ring</div>
+    </div>
+    <div class="g-card" data-gesture="four">
+      <div class="g-emoji">🖖</div>
+      <div class="g-name">Screenshot</div>
+      <div class="g-desc">4 fingers, thumb tucked</div>
+    </div>
+    <div class="g-card" data-gesture="ok">
+      <div class="g-emoji">👌</div>
+      <div class="g-name">Scroll up</div>
+      <div class="g-desc">OK sign</div>
+    </div>
+    <div class="g-card" data-gesture="pinky">
+      <div class="g-emoji">🤙</div>
+      <div class="g-name">Scroll down</div>
+      <div class="g-desc">Pinky only</div>
+    </div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-label">Status</div>
+      <div class="stat-value accent" id="statStatus">Offline</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Last gesture</div>
+      <div class="stat-value" id="statGesture">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Uptime</div>
+      <div class="stat-value" id="statUptime">00:00</div>
+    </div>
+  </div>
+
+  <footer>gesture mouse &nbsp;·&nbsp; press Q in the camera window to quit &nbsp;·&nbsp; localhost:5000</footer>
+
+</div>
+
+<script>
+  let pollInterval = null;
+  let uptimeInterval = null;
+  let startTime = null;
+
+  const gestureLabels = {
+    open: "Move mouse", fist: "Stop mouse", index: "Left click",
+    two: "Right click", three: "Double click", four: "Screenshot",
+    ok: "Scroll up", pinky: "Scroll down", none: "—"
+  };
+
+  async function startEngine() {
+    const res = await fetch('/api/start', { method: 'POST' });
+    const data = await res.json();
+    if (data.success) {
+      setRunning(true);
+    } else {
+      alert(data.message);
+    }
+  }
+
+  async function stopEngine() {
+    const res = await fetch('/api/stop', { method: 'POST' });
+    const data = await res.json();
+    if (data.success) setRunning(false);
+  }
+
+  function setRunning(on) {
+    const card = document.getElementById('controlCard');
+    const pill = document.getElementById('statusPill');
+    const btnStart = document.getElementById('btnStart');
+    const btnStop  = document.getElementById('btnStop');
+    const camLabel = document.getElementById('camLabel');
+    const statStatus = document.getElementById('statStatus');
+
+    if (on) {
+      card.classList.add('running');
+      pill.classList.add('active');
+      document.getElementById('statusText').textContent = 'Live';
+      camLabel.textContent = 'Camera active — tracking hand';
+      btnStart.disabled = true;
+      btnStop.disabled  = false;
+      statStatus.textContent = 'Running';
+      startTime = Date.now();
+      uptimeInterval = setInterval(updateUptime, 1000);
+      pollInterval   = setInterval(pollStatus, 800);
+    } else {
+      card.classList.remove('running');
+      pill.classList.remove('active');
+      document.getElementById('statusText').textContent = 'Offline';
+      camLabel.textContent = 'Camera inactive';
+      btnStart.disabled = false;
+      btnStop.disabled  = true;
+      statStatus.textContent = 'Offline';
+      document.getElementById('statGesture').textContent = '—';
+      document.getElementById('statUptime').textContent  = '00:00';
+      document.getElementById('gestureLive').textContent = '● detecting...';
+      clearInterval(pollInterval);
+      clearInterval(uptimeInterval);
+      document.querySelectorAll('.g-card').forEach(c => c.classList.remove('highlight'));
+    }
+  }
+
+  async function pollStatus() {
+    try {
+      const res  = await fetch('/api/status');
+      const data = await res.json();
+      if (!data.running) { setRunning(false); return; }
+    } catch(e) {}
+  }
+
+  function updateUptime() {
+    if (!startTime) return;
+    const s = Math.floor((Date.now() - startTime) / 1000);
+    const m = Math.floor(s / 60).toString().padStart(2, '0');
+    const sec = (s % 60).toString().padStart(2, '0');
+    document.getElementById('statUptime').textContent = `${m}:${sec}`;
+  }
+</script>
+</body>
+</html>
